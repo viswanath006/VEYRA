@@ -1,0 +1,36 @@
+name: Deploy Staging
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trigger Render Staging Deploy Hook
+        env:
+          RENDER_STAGING_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$RENDER_STAGING_DEPLOY_HOOK" ]; then
+            curl -fsS -X POST "$RENDER_STAGING_DEPLOY_HOOK"
+          else
+            echo "RENDER_STAGING_DEPLOY_HOOK not set; skipping backend deploy trigger."
+          fi
+      - name: Trigger Vercel Staging Deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -n "$VERCEL_TOKEN" ]; then
+            npx --yes vercel@latest deploy --cwd frontend --token="$VERCEL_TOKEN"
+          else
+            echo "VERCEL_TOKEN not set; skipping frontend staging deploy."
+          fi
